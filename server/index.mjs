@@ -1,4 +1,10 @@
 import http from 'node:http';
+import { readFile } from 'node:fs/promises';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const DIST = fileURLToPath(new URL('../dist', import.meta.url));
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.jpg': 'image/jpeg', '.png': 'image/png', '.svg': 'image/svg+xml' };
 
 const KEY = process.env.ANTHROPIC_API_KEY;
 const SYSTEM = `You are SAATHI, a warm government-scheme assistant for Indian citizens.
@@ -14,6 +20,17 @@ const send = (res, code, body) => {
 };
 
 http.createServer(async (req, res) => {
+  if (req.method === 'GET') {
+    let file = path.join(DIST, path.normalize(req.url.split('?')[0]));
+    if (!path.extname(file)) file = path.join(DIST, 'index.html');
+    try {
+      const body = await readFile(file);
+      res.writeHead(200, { 'content-type': TYPES[path.extname(file)] || 'application/octet-stream' });
+      return res.end(body);
+    } catch {
+      return send(res, 404, { error: 'Not found' });
+    }
+  }
   if (req.method !== 'POST' || req.url !== '/api/chat') return send(res, 404, { error: 'Not found' });
   if (!KEY) return send(res, 503, { error: 'API key missing' });
   try {
@@ -44,4 +61,4 @@ http.createServer(async (req, res) => {
     console.error(e.message);
     send(res, 500, { error: 'Server error' });
   }
-}).listen(8787, '127.0.0.1', () => console.log('SAATHI AI server on port 8787'));
+}).listen(process.env.PORT || 8787, '0.0.0.0', () => console.log('SAATHI server started'));
